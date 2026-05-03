@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataFlow — Event Processor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── Header ─────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span class="brand-name">DataFlow</span>
+        <span class="brand-sub">Fault-Tolerant Processor</span>
+      </div>
+      <div class="header-stats" id="headerStats">
+        <div class="stat-pill" id="hpProcessed"><span class="pill-dot dot-green"></span><span class="pill-val">—</span> processed</div>
+        <div class="stat-pill" id="hpFailed"><span class="pill-dot dot-red"></span><span class="pill-val">—</span> failed</div>
+        <div class="stat-pill" id="hpClients"><span class="pill-dot dot-amber"></span><span class="pill-val">—</span> clients</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Layout ─────────────────────────────────── -->
+  <main class="layout">
+
+    <!-- Left column: ingest panel -->
+    <aside class="panel panel-ingest">
+      <div class="panel-header">
+        <h2 class="panel-title">Ingest Event</h2>
+        <p class="panel-desc">Submit a raw event payload. The system will normalise, deduplicate, and persist it.</p>
+      </div>
+
+      <!-- Failure toggle -->
+      <label class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-label">Simulate DB failure</span>
+          <span class="toggle-hint">Forces a normaliser error to test partial-failure path</span>
+        </div>
+        <div class="toggle-track" id="failureToggle" role="switch" aria-checked="false" tabindex="0">
+          <div class="toggle-thumb"></div>
+        </div>
+      </label>
+
+      <!-- Preset selector -->
+      <div class="preset-section">
+        <span class="preset-label">Load preset →</span>
+        <div class="preset-chips">
+          <button class="chip" data-preset="standard">Standard</button>
+          <button class="chip" data-preset="aliased">Aliased fields</button>
+          <button class="chip" data-preset="sloppy">Messy types</button>
+          <button class="chip" data-preset="minimal">Minimal</button>
+          <button class="chip" data-preset="extra">Extra fields</button>
+          <button class="chip" data-preset="broken">Invalid</button>
+        </div>
+      </div>
+
+      <!-- JSON editor -->
+      <div class="editor-wrap">
+        <div class="editor-topbar">
+          <span class="editor-lang">JSON</span>
+          <button class="btn-ghost" id="formatBtn">Format</button>
+        </div>
+        <textarea id="jsonEditor" class="json-editor" spellcheck="false" rows="14"></textarea>
+        <div class="editor-error" id="editorError"></div>
+      </div>
+
+      <!-- Submit -->
+      <button class="btn-submit" id="submitBtn">
+        <span class="btn-icon">▶</span>
+        <span>Send Event</span>
+      </button>
+
+      <!-- Response -->
+      <div class="response-box" id="responseBox" style="display:none">
+        <div class="response-header">
+          <span class="response-badge" id="responseBadge"></span>
+          <span class="response-status" id="responseStatus"></span>
+        </div>
+        <pre class="response-body" id="responseBody"></pre>
+      </div>
+    </aside>
+
+    <!-- Right column: tabs + data -->
+    <section class="panel panel-data">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="processed">Processed</button>
+        <button class="tab" data-tab="failed">Failed / Rejected</button>
+        <button class="tab" data-tab="aggregations">Aggregations</button>
+      </div>
+
+      <!-- Filters -->
+      <div class="filters" id="filtersBar">
+        <input class="filter-input" id="filterClient" type="text" placeholder="Filter by client…" />
+        <input class="filter-input" id="filterFrom"   type="datetime-local" title="From" />
+        <input class="filter-input" id="filterTo"     type="datetime-local" title="To" />
+        <button class="btn-filter" id="applyFilter">Apply</button>
+        <button class="btn-filter-clear" id="clearFilter">Clear</button>
+        <button class="btn-refresh" id="refreshBtn" title="Refresh">↻</button>
+      </div>
+
+      <!-- Processed events -->
+      <div class="tab-pane active" id="pane-processed">
+        <div class="table-scroll">
+          <table class="data-table" id="processedTable">
+            <thead>
+              <tr>
+                <th>Client</th>
+                <th>Metric</th>
+                <th>Amount</th>
+                <th>Timestamp</th>
+                <th>Processed At</th>
+                <th>Fingerprint</th>
+              </tr>
+            </thead>
+            <tbody id="processedBody">
+              <tr class="empty-row"><td colspan="6">No events yet. Submit one →</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="processedPagination"></div>
+      </div>
+
+      <!-- Failed events -->
+      <div class="tab-pane" id="pane-failed">
+        <div class="table-scroll">
+          <table class="data-table" id="failedTable">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Error</th>
+                <th>Raw Payload</th>
+                <th>Failed At</th>
+              </tr>
+            </thead>
+            <tbody id="failedBody">
+              <tr class="empty-row"><td colspan="4">No failures yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Aggregations -->
+      <div class="tab-pane" id="pane-aggregations">
+        <div class="agg-overall" id="aggOverall"></div>
+        <div class="table-scroll">
+          <table class="data-table" id="aggTable">
+            <thead>
+              <tr>
+                <th>Client</th>
+                <th>Events</th>
+                <th>Total Amount</th>
+                <th>Avg Amount</th>
+                <th>Min</th>
+                <th>Max</th>
+                <th>Last Seen</th>
+              </tr>
+            </thead>
+            <tbody id="aggBody">
+              <tr class="empty-row"><td colspan="7">No aggregations yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

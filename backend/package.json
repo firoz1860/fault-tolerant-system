@@ -1,0 +1,14 @@
+{
+  "name": "fault-tolerant-data-processor",
+  "version": "1.0.0",
+  "description": "Fault-tolerant event ingestion and processing system",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --experimental-sqlite src/server.js",
+    "dev": "node --experimental-sqlite --watch src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.3"
+  }
+}
